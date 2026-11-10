@@ -19,6 +19,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
@@ -63,8 +64,13 @@ def get(path, params=None):
     url = SITE + path + ("?" + urllib.parse.urlencode(params) if params else "")
     auth = base64.b64encode(f"{EMAIL}:{token()}".encode()).decode()
     req = urllib.request.Request(url, headers={"Authorization": "Basic " + auth, "Accept": "application/json"})
-    with urllib.request.urlopen(req) as resp:
-        return json.load(resp)
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            sys.exit(f"Confluence auth failed (HTTP {e.code}). The atlassian-api-token in the Keychain is expired or revoked.")
+        raise
 
 
 def me():

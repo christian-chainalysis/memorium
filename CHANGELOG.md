@@ -4,6 +4,7 @@ Changes to the Memorium kit, newest first.
 
 ## Unreleased
 
+- `worklog`: `gather.sh` stops with a clear error when GitHub or Confluence auth fails. A token that lost SSO for an org returned empty PR searches, and a Confluence 403 was written as zero pages, so a week could look empty with no warning.
 - `worklog`: sessions started in the vault are listed and counted in stats again. Only worklog and meeting runs there are skipped. Real work often starts in the vault, and the old skip hid it.
 - `papercut`: say that agents commit `_meta/papercuts/*.jsonl` with their vault commits and never edit a line.
 - `worklog`: a Weekly checks step. List recurring upkeep under `weekly_checks` in `profile.md`, and each regular run offers it after the notes are written. The kit holds no details about the checks themselves.

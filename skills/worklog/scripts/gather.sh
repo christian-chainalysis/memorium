@@ -14,6 +14,17 @@ S="python3 $HERE/sessions.py"
 ME=$(gh api user -q .login)
 LAST=$(python3 -c "import datetime as d; print(d.date.fromisoformat('$END') - d.timedelta(days=1))")
 
+# Fail loud on auth. A token that lost SSO for an org returns empty searches, not errors,
+# so a week would look like it had no PRs.
+for org in $(gh api user/orgs -q '.[].login' 2>/dev/null); do
+  if ! err=$(gh api "orgs/$org/repos?per_page=1" -q '.[0].name' 2>&1 >/dev/null) || [ -n "$err" ]; then
+    if printf '%s' "$err" | grep -qi "saml\|sso\|403"; then
+      echo "gather: gh cannot read org '$org' (SSO or 403). Run: gh auth refresh -h github.com, and authorize '$org'." >&2
+      exit 1
+    fi
+  fi
+done
+
 rm -rf "$OUT"
 mkdir -p "$OUT/dumps"
 
@@ -40,7 +51,11 @@ done
 $S stats --since "${START}T00:00:00" --until "${END}T00:00:00" --out "$VAULT/_meta/stats/$LABEL.json" > /dev/null
 CONFLUENCE_SITE=$(grep -E "^confluence_site:" "$VAULT/_meta/profile.md" 2>/dev/null | sed -e "s/^confluence_site:[[:space:]]*//" -e "s/[[:space:]]*#.*$//")
 if [ -n "$CONFLUENCE_SITE" ]; then
-  python3 "$HERE/confluence.py" list --since "$START" --until "$END" > "$OUT/confluence.json" || echo "[]" > "$OUT/confluence.json"
+  if ! python3 "$HERE/confluence.py" list --since "$START" --until "$END" > "$OUT/confluence.json" 2> "$OUT/confluence.err"; then
+    echo "gather: Confluence failed: $(tail -1 "$OUT/confluence.err")" >&2
+    echo "gather: refresh the atlassian-api-token in the Keychain (see confluence.py header), then rerun." >&2
+    exit 1
+  fi
 else
   echo "[]" > "$OUT/confluence.json"
 fi
