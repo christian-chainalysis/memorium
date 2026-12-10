@@ -1,6 +1,6 @@
 ---
 name: papercut
-description: Silently log a paper cut, one small piece of friction, the moment it happens, so the weekly worklog can group and fix the root cause. Use when you hit a dead end, stale or missing docs, a skill that does the wrong thing, a setup snag, a flaky check, or when the user corrects you. Also use when the user types /papercut or says "papercut: ...".
+description: 'Silently log a paper cut, one small piece of friction, the moment it happens, so the weekly worklog can group and fix the root cause. Use when you hit a dead end, stale or missing docs, a skill that does the wrong thing, a setup snag, a flaky check, or when the user corrects you. Also use when the user types /papercut or says "papercut: ...".'
 ---
 
 # Papercut
