@@ -24,6 +24,7 @@ import json
 import os
 import sqlite3
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -65,6 +66,8 @@ SKIP_DIRS = ("/private/var/folders/", "/var/folders/", "/tmp/")
 # Sessions started in the vault are kept, since real work often starts there.
 # Only runs of these skills are skipped, because they read sessions instead of doing work.
 VAULT_SKIP_TITLES = ("[skill: Worklog]", "[skill: Meeting]")
+# Scripted one-shot runs (graders, smoke tests) start in a temp folder, send one prompt, and call no tools.
+TEMP_DIRS = tuple({"/tmp", "/private/tmp", tempfile.gettempdir(), os.path.realpath(tempfile.gettempdir())})
 
 TEXT_LIMIT = 4000
 TOOL_INPUT_LIMIT = 300
@@ -97,6 +100,12 @@ def skipped(cwd, title=""):
     if any(cwd.startswith(d) for d in SKIP_DIRS):
         return True
     return cwd.startswith(str(VAULT)) and title.startswith(VAULT_SKIP_TITLES)
+
+
+def automated(cwd, prompts, tool_calls):
+    """True for a scripted one-shot run: temp folder, exactly one prompt, no tool calls."""
+    in_temp = any(cwd == d or cwd.startswith(d.rstrip("/") + "/") for d in TEMP_DIRS)
+    return in_temp and prompts == 1 and tool_calls == 0
 
 
 # ---------- OpenCode ----------
@@ -297,6 +306,16 @@ def claude_user_text(content):
     return text
 
 
+def claude_automated(entries):
+    """Apply automated() to one Claude Code transcript's main-thread entries."""
+    cwd = entries[0].get("cwd", "") if entries else ""
+    prompts = sum(1 for e in entries if e["type"] == "user" and not e.get("isMeta")
+                  and claude_user_text(e["message"].get("content")))
+    tools = sum(1 for e in entries if e["type"] == "assistant"
+                for c in (e["message"].get("content") or []) if isinstance(c, dict) and c.get("type") == "tool_use")
+    return automated(cwd, prompts, tools)
+
+
 def claude_list(since_ms, until_ms):
     out = []
     for path in claude_files():
@@ -325,6 +344,7 @@ def claude_list(since_ms, until_ms):
             "updated": iso(updated),
             "user_messages": len(in_window),
             "resume": f"claude --resume {sid}",
+            "automated": claude_automated(entries),
         })
     return out
 
@@ -484,8 +504,11 @@ def format_tool(name, args, is_error, error, task_output):
 
 # ---------- stats ----------
 
-def user_times(since_ms, until_ms):
-    """Yield (tool, cwd, ms) for every user prompt in the window, across all sources."""
+def user_times(since_ms, until_ms, skipped_ids=None):
+    """Yield (tool, cwd, ms) for every user prompt in the window, across all sources.
+
+    Automated runs are left out. Their session ids go into skipped_ids when it is given.
+    """
     if OPENCODE_DB.exists():
         rows = opencode_conn().execute(
             """
@@ -512,11 +535,16 @@ def user_times(since_ms, until_ms):
         transcript_ids.add(path.stem)
         if path.stat().st_mtime * 1000 <= since_ms:
             continue
-        for e in pi_read(path):
-            if e.get("type") == "user" and not e.get("isMeta") and not e.get("isSidechain") \
-                    and claude_user_text(e["message"].get("content")):
+        entries = [e for e in pi_read(path) if e.get("type") in ("user", "assistant") and not e.get("isSidechain")]
+        automated_run = claude_automated(entries)
+        for e in entries:
+            if e["type"] == "user" and not e.get("isMeta") and claude_user_text(e["message"].get("content")):
                 ms = to_ms(parse_time(e["timestamp"]))
                 if since_ms < ms <= until_ms:
+                    if automated_run:
+                        if skipped_ids is not None:
+                            skipped_ids.add(path.stem)
+                        continue
                     yield "claude", e.get("cwd", ""), ms
     for sid, entries in claude_history().items():
         if sid in transcript_ids:
@@ -645,7 +673,8 @@ def work_time(local):
 
 def stats(since, until):
     s_ms, u_ms = to_ms(since), to_ms(until)
-    prompts = [(t, c, ms) for t, c, ms in user_times(s_ms, u_ms) if not skipped(c)]
+    automated_ids = set()
+    prompts = [(t, c, ms) for t, c, ms in user_times(s_ms, u_ms, automated_ids) if not skipped(c)]
     local = [datetime.fromtimestamp(ms / 1000).astimezone() for _, _, ms in prompts]
     def by(keyf):
         counts = {}
@@ -703,6 +732,7 @@ def stats(since, until):
             "by_source": by(lambda p: p[0]),
             "by_repo": by(lambda p: p[1].replace(str(HOME), "~")),
         },
+        "skipped_automated": len(automated_ids),
         "active": {
             "days": len(days),
             "hours": len(hours),
@@ -786,10 +816,13 @@ def main():
         all_claude_ids = {p.stem for p in claude_files()}
         sessions = (opencode_list(s_ms, u_ms) + pi_list(s_ms, u_ms) + transcripts
                     + claude_history_list(s_ms, u_ms, all_claude_ids))
+        skipped_automated = sum(1 for s in sessions if s.get("automated") and s["user_messages"] > 0)
         if not args.all:
-            sessions = [s for s in sessions if not skipped(s["cwd"], s.get("title") or "") and s["user_messages"] > 0]
+            sessions = [s for s in sessions if not skipped(s["cwd"], s.get("title") or "")
+                        and not s.get("automated") and s["user_messages"] > 0]
         sessions.sort(key=lambda s: s["updated"])
-        print(json.dumps({"since": since.isoformat(), "until": until.isoformat(), "count": len(sessions), "sessions": sessions}, indent=2))
+        print(json.dumps({"since": since.isoformat(), "until": until.isoformat(), "count": len(sessions),
+                          "skipped_automated": skipped_automated, "sessions": sessions}, indent=2))
         return
 
     if args.cmd == "dump":
