@@ -602,15 +602,18 @@ def gh_json(args):
     return {"error": result.stderr.strip()}
 
 
-def gh_search(kind, start, end):
-    """Search PRs in 2-week chunks, because GitHub search caps results per query."""
+def gh_search(kind, start, end, field="created"):
+    """Search PRs in 2-week chunks, because GitHub search caps results per query.
+
+    field is the date the window filters on: created or merged-at.
+    """
     import time
     from datetime import timedelta
     out, cursor = [], start
     while cursor < end:
         stop = min(cursor + timedelta(days=14), end)
         chunk = gh_json([
-            "search", "prs", kind, f"--created={cursor.date()}..{(stop - timedelta(seconds=1)).date()}",
+            "search", "prs", kind, f"--{field}={cursor.date()}..{(stop - timedelta(seconds=1)).date()}",
             "--json", "number,repository,author,state,createdAt,closedAt,commentsCount", "--limit", "1000",
         ])
         if isinstance(chunk, dict):
@@ -620,6 +623,48 @@ def gh_search(kind, start, end):
         time.sleep(2)
     seen = {(p["repository"]["nameWithOwner"], p["number"]): p for p in out}
     return list(seen.values())
+
+
+REVIEWS_QUERY = """
+query($from: DateTime!, $to: DateTime!, $after: String) {
+  viewer { contributionsCollection(from: $from, to: $to) {
+    pullRequestReviewContributions(first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { pullRequest { number repository { nameWithOwner } author { login } } }
+    }
+  } }
+}
+"""
+
+
+def gh_reviews(start, end):
+    """List reviews the user submitted in the window, one item per review.
+
+    PR search can only filter by PR dates, so it misses reviews on older PRs.
+    The contributions API filters by review time. It takes at most a year per query.
+    """
+    from datetime import timedelta
+    out, cursor = [], start
+    while cursor < end:
+        stop = min(cursor + timedelta(days=365), end)
+        after = None
+        while True:
+            args = ["api", "graphql", "-f", f"query={REVIEWS_QUERY}",
+                    "-f", f"from={cursor.isoformat()}", "-f", f"to={stop.isoformat()}"]
+            if after:
+                args += ["-f", f"after={after}"]
+            data = gh_json(args)
+            if "error" in data or "errors" in data:
+                return {"error": data.get("error") or data.get("errors")}
+            page = data["data"]["viewer"]["contributionsCollection"]["pullRequestReviewContributions"]
+            out.extend(n["pullRequest"] for n in page["nodes"])
+            if not page["pageInfo"]["hasNextPage"]:
+                break
+            after = page["pageInfo"]["endCursor"]
+        cursor = stop
+    for p in out:
+        p["author"] = p.get("author") or {"login": "ghost"}
+    return out
 
 
 def median(values):
@@ -686,10 +731,12 @@ def stats(since, until):
     days = sorted({d.date() for d in local})
 
     authored = gh_search("--author=@me", since, until)
-    reviewed = gh_search("--reviewed-by=@me", since, until)
+    merged = gh_search("--author=@me", since, until, field="merged-at")
+    reviews = gh_reviews(since, until)
+    reviewed = list({(p["repository"]["nameWithOwner"], p["number"]): p for p in reviews}.values()) \
+        if isinstance(reviews, list) else reviews
     gh = {}
-    if isinstance(authored, list):
-        merged = [p for p in authored if p["state"] == "merged"]
+    if isinstance(authored, list) and isinstance(merged, list):
         merge_hours = [
             (parse_time(p["closedAt"]) - parse_time(p["createdAt"])).total_seconds() / 3600
             for p in merged if p.get("closedAt")
@@ -700,11 +747,12 @@ def stats(since, until):
         gh["authored"] = {
             "total": len(authored),
             "merged": len(merged),
+            "merged_rule": "merged in the window, whenever created",
             "by_repo": dict(sorted(repos.items(), key=lambda kv: -kv[1])),
             "median_hours_to_merge": round(median(merge_hours), 1) if merge_hours else None,
         }
     else:
-        gh["authored"] = authored
+        gh["authored"] = authored if not isinstance(authored, list) else merged
     if isinstance(reviewed, list):
         me = github_login()
         others = [p for p in reviewed if p["author"]["login"] != me]
@@ -715,6 +763,8 @@ def stats(since, until):
             authors[p["author"]["login"]] = authors.get(p["author"]["login"], 0) + 1
         gh["reviewed_for_others"] = {
             "total": len(others),
+            "rule": "PRs with a review submitted in the window, whenever created",
+            "reviews": sum(1 for p in reviews if p["author"]["login"] != me and not p["author"]["login"].endswith("[bot]")),
             "people": len(authors),
             "by_author": dict(sorted(authors.items(), key=lambda kv: -kv[1])),
         }
