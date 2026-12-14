@@ -4,6 +4,8 @@ Changes to the Memorium kit, newest first.
 
 ## Unreleased
 
+- `worklog`: `sessions.py` skips automated runs in `list` and `stats`. A run counts as automated when it starts in a temp folder, sends one prompt, and calls no tools, such as a scripted grader. Both commands report the count as `skipped_automated`.
+- `worklog`: stats count reviews by when they were submitted and merged PRs by merge date. The old counts took only PRs created in the window, so they missed reviews and merges on older PRs.
 - `papercut`: quote the description in the frontmatter. Its `"papercut: ..."` broke strict YAML parsers, so Pi skipped the skill.
 - `worklog`: `gather.sh` stops with a clear error when GitHub or Confluence auth fails. A token that lost SSO for an org returned empty PR searches, and a Confluence 403 was written as zero pages, so a week could look empty with no warning.
 - `worklog`: sessions started in the vault are listed and counted in stats again. Only worklog and meeting runs there are skipped. Real work often starts in the vault, and the old skip hid it.
