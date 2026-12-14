@@ -9,6 +9,9 @@ Changes to the Memorium kit, newest first.
 - `worklog`: each Friction item in a findings file has a `logged: yes | no | unsure` field. It says whether a paper cut in the window matches it.
 - `worklog`: a session that already has a findings file from an earlier run gets an `## Update <YYYY-Www>` block appended, with its activity range and only the new work. `end:` moves forward. Earlier content stays.
 - `worklog`: EXTRACT.md says each About you item starts with `kind:`. Some subagents wrote the kind as the key.
+- `worklog`: the orchestrator names existing findings files to each subagent and tells it to fill `logged:` from the paper cuts.
+- `worklog`: each open question names who, what, and where, so the user can answer it without the plan open.
+- `worklog`: the plan shows the `skipped_automated` count as one line under dropped sessions.
 - `papercut`: quote the description in the frontmatter. Its `"papercut: ..."` broke strict YAML parsers, so Pi skipped the skill.
 - `worklog`: `gather.sh` stops with a clear error when GitHub or Confluence auth fails. A token that lost SSO for an org returned empty PR searches, and a Confluence 403 was written as zero pages, so a week could look empty with no warning.
 - `worklog`: sessions started in the vault are listed and counted in stats again. Only worklog and meeting runs there are skipped. Real work often starts in the vault, and the old skip hid it.

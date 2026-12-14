@@ -60,7 +60,9 @@ For each session, run `sessions.py dump <tool> <id> --since <start> --out <tmpdi
 
 List the batch files with `ls <tmpdir>/batch-*.txt` and start exactly one subagent per file. Start them in parallel. When you split a window across subagents by month, cut on ISO week edges, so no two subagents write the same week. Give each dump over about 90 KB its own subagent. Pack smaller dumps into a single subagent, up to about 110 KB in total. Send PRs and memory files from weeks with no sessions to one more subagent. Give each subagent the file paths, the PR lists, the seed lists, and the brief in [EXTRACT.md](EXTRACT.md).
 
-Tell each subagent that paper cuts already cover the friction agents logged. Its Friction section should still record friction in the transcript, so the plan can compare the two sources. It does not need to dig harder than before.
+Tell each subagent that paper cuts already cover the friction agents logged. Its Friction section should still record friction in the transcript, so the plan can compare the two sources. It does not need to dig harder than before. Give it the paths in `<tmpdir>/papercuts/`, and tell it to set each Friction item's `logged:` field from them.
+
+Before you start a subagent, check whether `~/notes/_meta/findings/` already holds a file for any of its sessions. A long session can span weeks. Name each existing file to the subagent, and tell it to append an update block as EXTRACT.md describes, instead of writing a new file.
 
 Each subagent writes its findings to `~/notes/_meta/findings/<YYYY-MM>/<tool>-<id>.md` and returns a short summary. These files are the single source of truth for the audit.
 
@@ -79,9 +81,9 @@ Merge work findings that share a topic. Group them by ISO week, using each work 
 - **Fixed since:** one line per old friction that a known fix now covers, with the count of sessions it cost. This shows the payoff of each fix.
 - **By the numbers:** six to ten stats from the stats file, compared with the running averages in `~/notes/About Me/By the Numbers.md`
 - **Noticed:** the best cross-session patterns
-- sessions dropped as `none`, one line each
+- sessions dropped as `none`, one line each. `sessions.py` already skips automated runs (a temp folder, one prompt, no tool calls) and reports them as `skipped_automated`. Show that count as one line, not per session.
 - **Workflow changes:** problems with the findings themselves that should change this skill or EXTRACT.md
-- **Open questions:** facts you could not confirm. Add them to `~/notes/Open Questions.md` under the right heading. Read that file first. Fold any answers the user wrote there (lines starting `A:`) into the notes, then delete those questions.
+- **Open questions:** facts you could not confirm. Each question stands alone: it names who, what, and where (the PR, session, or note), so the user can answer it without the plan open. Add them to `~/notes/Open Questions.md` under the right heading. Read that file first. Fold any answers the user wrote there (lines starting `A:`) into the notes, then delete those questions.
 
 Wait for the user. They may drop, merge, reword, resize, or approve. When the user corrects a finding, fix it in the findings file too.
 
