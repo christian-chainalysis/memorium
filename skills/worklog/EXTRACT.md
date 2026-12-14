@@ -61,6 +61,7 @@ end: <last message, ISO time>
   fix: agents-md | skill | doc-pr | tooling | none
   fix_detail: <the specific file, repo, or skill that would remove it>
   status: open | fixed (<link or date>) | unknown
+  logged: yes | no | unsure   # whether a paper cut in the window matches it
 
 ## Corrections
 - <up to 5 things the user told the agent to do or stop doing, in their words>
@@ -78,7 +79,23 @@ end: <last message, ISO time>
 - <anything interesting that fits no section above: a pattern, an oddity, a hunch>
 ```
 
+Every About you item starts with the literal key `kind:`. The value names the kind, so write `- kind: habit`, never `- habit:`.
+
 If a session holds nothing worth logging, write only the frontmatter and `none: <one line why>`.
+
+## Update a findings file from an earlier run
+
+A long session can span weeks, so its findings file may already exist. The orchestrator tells you when it does. Read the file in full first. Then append this block to the end:
+
+```markdown
+## Update <YYYY-Www>
+Activity: <first new user message, ISO time> to <last new message, ISO time>
+
+### Work
+...
+```
+
+Under it, use the same sections as above, each one heading level lower. Cover only the activity after the old `end:`. Set `end:` in the frontmatter to the new last message. Keep every earlier line as it is.
 
 ## Sizing work
 
@@ -98,7 +115,7 @@ Tie every work item to an effort when one fits. If the work clearly belongs to a
 
 - **About you** covers the person, not the code. Look for how they work: what they check by hand, how they review, what they explain well, what they ask for help with, what makes them impatient, what they are proud of, and the choices they defend. Read their requests in the light of the values in `profile.md`. For example, a person who values short answers is stating a value when they ask for less, not showing confusion.
 - **People** covers anyone the user helps, teaches, reviews for, or unblocks.
-- **Friction** matters most when it would happen again. Record the concrete fix target, such as "the repo's AGENTS.md lacks the local setup step" or "a skill for dependency triage". Always record friction, even when it is already fixed, because the history shows how the setup improved. Check the known fixes list first. If the friction matches a known fix, set `status: fixed` and link it. Otherwise use `open` for recent sessions and `unknown` for sessions older than a month.
+- **Friction** matters most when it would happen again. Record the concrete fix target, such as "the repo's AGENTS.md lacks the local setup step" or "a skill for dependency triage". Always record friction, even when it is already fixed, because the history shows how the setup improved. Check the known fixes list first. If the friction matches a known fix, set `status: fixed` and link it. Otherwise use `open` for recent sessions and `unknown` for sessions older than a month. Set `logged` by checking the paper cut files the orchestrator gives you.
 - **Numbers** are always worth keeping. The audit adds them up across the year.
 - **Noticed** is for curiosity. The sections above are only a starting list. If something seems interesting and has no home, write it here.
 
