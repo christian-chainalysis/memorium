@@ -4,6 +4,7 @@ Changes to the Memorium kit, newest first.
 
 ## Unreleased
 
+- `worklog`: `sessions.py` reads T3 Code's database, read-only, when it exists. Claude sessions that ran in T3 Code get the thread title, `harness: t3`, `t3_thread`, `t3_project`, and linked PR URLs in `list`, plus a header in `dump`. T3 Code's own helper runs under `~/.t3/caches/` are skipped.
 - `worklog`: `sessions.py` skips automated runs in `list` and `stats`. A run counts as automated when it starts in a temp folder, sends one prompt, and calls no tools, such as a scripted grader. Both commands report the count as `skipped_automated`.
 - `worklog`: stats count reviews by when they were submitted and merged PRs by merge date. The old counts took only PRs created in the window, so they missed reviews and merges on older PRs.
 - `worklog`: each Friction item in a findings file has a `logged: yes | no | unsure` field. It says whether a paper cut in the window matches it.

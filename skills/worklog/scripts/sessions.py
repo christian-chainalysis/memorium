@@ -6,6 +6,8 @@ Sources:
   pi              full transcripts from Pi session files
   claude          full transcripts from Claude Code project files
   claude-history  Claude Code prompts only (the user's side), kept after transcripts expire
+  t3              not a transcript source. T3 Code runs Claude Code underneath, so its threads are
+                  already in `claude`. Its database adds each thread's title, project, and PRs.
 
 Other harnesses (Codex, Cursor, Gemini CLI, Amp, and others) are not read yet. To add one, write a
 <name>_list and <name>_dump pair that return the same shapes as pi_list and pi_dump, register them
@@ -33,6 +35,8 @@ OPENCODE_DB = HOME / ".local/share/opencode/opencode.db"
 PI_SESSIONS = HOME / ".pi/agent/sessions"
 CLAUDE_PROJECTS = HOME / ".claude/projects"
 CLAUDE_HISTORY = HOME / ".claude/history.jsonl"
+T3_HOME = Path(os.environ.get("T3CODE_HOME", HOME / ".t3"))
+T3_DB = T3_HOME / "userdata/statev2.sqlite"
 VAULT = Path(os.environ.get("NOTES_VAULT", HOME / "notes"))
 PROFILE = VAULT / "_meta/profile.md"
 
@@ -62,7 +66,8 @@ def github_login():
 CHECKPOINT = VAULT / "_meta/worklog-checkpoint.json"
 
 # Sessions in these folders are scratch work, not project work.
-SKIP_DIRS = ("/private/var/folders/", "/var/folders/", "/tmp/")
+# T3 Code's caches folder holds its own helper runs, such as thread title generation.
+SKIP_DIRS = ("/private/var/folders/", "/var/folders/", "/tmp/", str(T3_HOME / "caches") + "/")
 # Sessions started in the vault are kept, since real work often starts there.
 # Only runs of these skills are skipped, because they read sessions instead of doing work.
 VAULT_SKIP_TITLES = ("[skill: Worklog]", "[skill: Meeting]")
@@ -316,8 +321,34 @@ def claude_automated(entries):
     return automated(cwd, prompts, tools)
 
 
+def t3_threads():
+    """Map each native agent session id to its T3 Code thread: id, title, project, and PR URLs.
+
+    Returns {} when T3 Code is not installed or its schema changed. Reads the database read-only.
+    """
+    if not T3_DB.exists():
+        return {}
+    try:
+        conn = sqlite3.connect(f"file:{T3_DB}?mode=ro", uri=True)
+        rows = conn.execute("""
+            select json_extract(pt.payload_json, '$.nativeThreadRef.nativeId'), t.thread_id, t.title, p.title,
+                   (select group_concat(pr.url, ' ') from projection_thread_pull_requests pr where pr.thread_id = t.thread_id)
+            from orchestration_v2_projection_provider_threads pt
+            join orchestration_v2_projection_threads t on t.thread_id = pt.thread_id
+            left join projection_projects p on p.project_id = t.project_id
+        """).fetchall()
+        conn.close()
+    except sqlite3.Error as e:
+        print(f"warning: could not read T3 Code threads: {e}", file=sys.stderr)
+        return {}
+    return {native: {"t3_thread": tid, "title": title or "", "t3_project": project or "",
+                     "prs": (prs or "").split()}
+            for native, tid, title, project, prs in rows if native}
+
+
 def claude_list(since_ms, until_ms):
     out = []
+    t3 = t3_threads()
     for path in claude_files():
         if path.stat().st_mtime * 1000 <= since_ms:
             continue
@@ -335,7 +366,7 @@ def claude_list(since_ms, until_ms):
         prompts = [(e, t) for e, t in prompts if t]
         in_window = [e for e, _ in prompts if since_ms < to_ms(parse_time(e["timestamp"])) <= until_ms]
         sid = path.stem
-        out.append({
+        session = {
             "tool": "claude",
             "id": sid,
             "cwd": entries[0].get("cwd", ""),
@@ -345,7 +376,12 @@ def claude_list(since_ms, until_ms):
             "user_messages": len(in_window),
             "resume": f"claude --resume {sid}",
             "automated": claude_automated(entries),
-        })
+        }
+        thread = t3.get(sid)
+        if thread:
+            session.update({k: v for k, v in thread.items() if v or k != "title"})
+            session["harness"] = "t3"
+        out.append(session)
     return out
 
 
@@ -355,7 +391,12 @@ def claude_dump(session_id, since_ms):
         sys.exit(f"claude session not found: {session_id}")
     entries = [e for e in pi_read(path) if e.get("type") in ("user", "assistant") and not e.get("isSidechain")]
     cwd = entries[0].get("cwd", "") if entries else ""
-    lines = ["tool: claude", f"cwd: {cwd}", f"resume: claude --resume {path.stem}", ""]
+    lines = ["tool: claude", f"cwd: {cwd}", f"resume: claude --resume {path.stem}"]
+    thread = t3_threads().get(path.stem)
+    if thread:
+        lines += [f"t3 thread: {thread['t3_thread']} ({thread['title']})", f"t3 project: {thread['t3_project']}"]
+        lines += [f"pr: {url}" for url in thread["prs"]]
+    lines.append("")
     errors = {}
     for e in entries:
         content = e["message"].get("content")

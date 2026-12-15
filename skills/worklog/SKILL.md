@@ -17,6 +17,7 @@ The script `scripts/sessions.py` (next to this file) reads every source. Run it 
 | Source | What it holds |
 | --- | --- |
 | `opencode`, `pi`, `claude` | Full transcripts: prompts, replies, tool calls, and errors. Only the harnesses listed in `profile.md` matter. To add another harness, see the header of `sessions.py`. |
+| T3 Code (automatic) | T3 Code runs Claude Code underneath, so its threads already show up as `claude` sessions. When T3 Code is installed, `list` gives those sessions the T3 thread title and adds `harness: t3`, `t3_thread`, `t3_project`, and `prs` (the PRs linked to the thread). Use the T3 title as the session's name in the week note, and keep the `claude` id as the session id. |
 | `claude-history` | Claude Code prompts only. The transcripts expired, so infer the work from what the user asked, pasted, and corrected. |
 | GitHub PRs | The most complete record. Some weeks have PRs but no sessions. |
 | Confluence (optional) | On when `profile.md` sets `confluence_site`. Pages the user created or edited in the window, with their edit counts. `scripts/confluence.py list --since <start> --until <end>`, then `dump <id> --out <tmpdir>/confluence` for each page they created or edited substantially. |
