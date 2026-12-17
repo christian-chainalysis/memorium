@@ -9,7 +9,7 @@ _Named after the [Memorium](https://www.hollowknight.wiki/w/Memorium) from Silks
 
 
 ## Overview
-Memorium turns your agent sessions, PRs, and meetings into a private, linked record of your work: what you shipped, how you work, and what slows you down. It's a small kit: three agent skills, some scripts, and an Obsidian vault template. Your agent does the setup.
+Memorium turns your agent sessions, PRs, and meetings into a private, linked record of your work: what you shipped, how you work, and what slows you down. It's a small kit: five agent skills, some scripts, and an Obsidian vault template. Your agent does the setup.
 
 
 
@@ -23,14 +23,22 @@ Run `/worklog` once a week. It reads every agent session and PR from last week, 
 - **How I Work:** patterns in how you work, backed by your own quotes.
 - **Strengths and Struggles:** each struggle has a status, so you can watch it change.
 - **People:** who you mentor, unblock, and review for.
-- **Friction, sorted by fix:** what tripped you or your agent up, and whether the fix is a skill, an AGENTS.md line, a doc PR, or tooling.
 - **By the Numbers:** prompts, active hours, after-hours work, PRs, time to merge, and reviews per person, saved every week for charts at year end.
+
+Run `/garden` right after it. It tends the setup your agents work in:
+
+- **Friction, sorted by fix:** paper cuts grouped by cause, each with a fix on a ladder from code down to docs. A new check must fail on a real past mistake first.
+- **Pruning:** skills nobody used in 60 days, rules a hook or lint now enforces, and once a month a small blind test of one rules section. Each comes as a proposal to delete.
+- **Upstream ideas:** what changed in skill repos you follow, since the last run.
+- **Skill changes and weekly checks:** publishes the skills you changed and offers your recurring upkeep.
+
+Garden shows one plan and waits for your OK before it edits anything.
 
 Three more skills round it out:
 
 - `/meeting` turns a meeting transcript into a note that leads with your role.
 - `/topic` keeps a private brief about a subject, built from a repo plus transcripts, that you can ask questions against.
-- `papercut` lets agents log friction the moment they hit it, in one line, without stopping. The weekly worklog groups the cuts, counts them, and looks for the fix one level up, so ten small cuts can become one real fix.
+- `papercut` lets agents log friction the moment they hit it, in one line, without stopping. The weekly garden run groups the cuts, counts them, and looks for the fix one level up, so ten small cuts can become one real fix.
 
 ## Two repos
 
@@ -58,6 +66,7 @@ The agent interviews you, installs Obsidian and its CLI, creates your vault from
 ```
 skills/
   worklog/     SKILL.md, EXTRACT.md (the brief each subagent gets), scripts/
+  garden/      SKILL.md
   meeting/     SKILL.md, scripts/clean.py
   topic/       SKILL.md
   papercut/    SKILL.md, scripts/papercut.py

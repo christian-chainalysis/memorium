@@ -64,5 +64,5 @@ If a harness I use has no built-in session reader, offer to write one in `skills
 Tell me in a few lines:
 
 - what's set up
-- my weekly routine (`/worklog` on my run day, `/meeting` after meetings worth keeping, `/topic` for subjects I'm learning)
+- my weekly routine (`/worklog` on my run day, then `/garden`, `/meeting` after meetings worth keeping, `/topic` for subjects I'm learning)
 - that personal details live only in my vault, and the kit stays generic

@@ -19,6 +19,7 @@ Commands:
   sessions.py memory [--since ISO]
   sessions.py stats --since ISO --until ISO [--out FILE]
   sessions.py checkpoint [--set ISO]
+  sessions.py skills --since ISO [--until ISO] [--dir DIR ...]
 """
 
 import argparse
@@ -629,6 +630,93 @@ def tool_counts(since_ms, until_ms):
     return {"calls": calls, "errors": errors, "top_tools": dict(sorted(by_tool.items(), key=lambda kv: -kv[1])[:10])}
 
 
+SKILL_DIRS = [HOME / ".config/agents/skills", HOME / ".claude/skills", HOME / ".agents/skills",
+              HOME / ".config/opencode/skills", HOME / ".pi/agent/skills"]
+
+
+def skill_use(since_ms, until_ms, dirs):
+    """Count real skill use per skill: a skill tool call, a slash command, or a read of an installed SKILL.md.
+    A skill that only shows up in the skills list of a system prompt is not use."""
+    installed = {}
+    for d in dirs:
+        for f in Path(d).expanduser().glob("*/SKILL.md"):
+            installed[str(f)] = f.parent.name
+            installed[str(f.resolve())] = f.parent.name
+    used = {}
+
+    def hit(name, sid, how):
+        if not name:
+            return
+        u = used.setdefault(name, {"sessions": set(), "calls": 0, "how": set()})
+        u["sessions"].add(sid)
+        u["calls"] += 1
+        u["how"].add(how)
+
+    def from_tool(tool, args, sid):
+        tool = (tool or "").lower()
+        args = args if isinstance(args, dict) else {}
+        if tool == "skill":
+            hit((args.get("skill") or args.get("name") or "").split(":")[-1], sid, "tool")
+        elif tool == "read":
+            p = args.get("file_path") or args.get("filePath") or args.get("path") or ""
+            if p:
+                p = os.path.expanduser(p)
+                hit(installed.get(p) or installed.get(str(Path(p).resolve())), sid, "read")
+
+    if OPENCODE_DB.exists():
+        rows = opencode_conn().execute(
+            """
+            select session_id, json_extract(data, '$.tool'), json_extract(data, '$.state.input') from part
+            where json_extract(data, '$.type') = 'tool' and json_extract(data, '$.tool') in ('skill', 'read')
+              and time_created > ? and time_created <= ?
+            """,
+            (since_ms, until_ms),
+        ).fetchall()
+        for sid, tool, args in rows:
+            from_tool(tool, json.loads(args or "{}"), sid)
+    for path in pi_files():
+        if path.stat().st_mtime * 1000 <= since_ms:
+            continue
+        for e in pi_read(path):
+            if e.get("type") != "message" or not (since_ms < to_ms(parse_time(e["timestamp"])) <= until_ms):
+                continue
+            m = e["message"]
+            if m.get("role") == "assistant" and isinstance(m.get("content"), list):
+                for c in m["content"]:
+                    if c.get("type") == "toolCall":
+                        from_tool(c.get("name"), c.get("arguments"), path.stem)
+    for path in claude_files():
+        if path.stat().st_mtime * 1000 <= since_ms:
+            continue
+        for e in pi_read(path):
+            if e.get("type") not in ("user", "assistant") or not e.get("timestamp"):
+                continue
+            if not (since_ms < to_ms(parse_time(e["timestamp"])) <= until_ms):
+                continue
+            content = e["message"].get("content")
+            if e["type"] == "user":
+                text = content if isinstance(content, str) else ""
+                if "<command-name>/" in text:
+                    name = text.split("<command-name>/", 1)[1].split("<", 1)[0].strip().split(":")[-1]
+                    if name in installed.values():
+                        hit(name, path.stem, "command")
+                continue
+            for c in content if isinstance(content, list) else []:
+                if isinstance(c, dict) and c.get("type") == "tool_use":
+                    from_tool(c.get("name"), c.get("input"), path.stem)
+    first = {}
+    for f, name in installed.items():
+        st = Path(f).stat()
+        first[name] = min(first.get(name, 1e18), getattr(st, "st_birthtime", st.st_mtime))
+    now = datetime.now().timestamp()
+    return {
+        "dirs": [str(Path(d).expanduser()) for d in dirs if Path(d).expanduser().exists()],
+        "used": {k: {"sessions": len(v["sessions"]), "calls": v["calls"], "how": sorted(v["how"])}
+                 for k, v in sorted(used.items(), key=lambda kv: -len(kv[1]["sessions"]))},
+        "unused": {n: {"age_days": int((now - t) // 86400)} for n, t in sorted(first.items()) if n not in used},
+    }
+
+
 def gh_json(args):
     """Run gh and parse JSON. Wait and retry when GitHub's search rate limit hits."""
     import subprocess
@@ -871,7 +959,18 @@ def main():
     p_cp = sub.add_parser("checkpoint")
     p_cp.add_argument("--set", help="ISO time to save. Use 'now' for the current time.")
 
+    p_sk = sub.add_parser("skills")
+    p_sk.add_argument("--since", required=True)
+    p_sk.add_argument("--until", help="ISO time. Defaults to now.")
+    p_sk.add_argument("--dir", action="append", help="Skills folder to check. Repeat it. Defaults to the common ones.")
+
     args = parser.parse_args()
+
+    if args.cmd == "skills":
+        until = parse_time(args.until) if args.until else datetime.now().astimezone()
+        result = skill_use(to_ms(parse_time(args.since)), to_ms(until), args.dir or SKILL_DIRS)
+        print(json.dumps(result, indent=2))
+        return
 
     if args.cmd == "checkpoint":
         if args.set:

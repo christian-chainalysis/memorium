@@ -1,13 +1,13 @@
 ---
 name: papercut
-description: 'Silently log a paper cut, one small piece of friction, the moment it happens, so the weekly worklog can group and fix the root cause. Use when you hit a dead end, stale or missing docs, a skill that does the wrong thing, a setup snag, a flaky check, or when the user corrects you. Also use when the user types /papercut or says "papercut: ...".'
+description: 'Silently log a paper cut, one small piece of friction, the moment it happens, so the weekly garden pass can group and fix the root cause. Use when you hit a dead end, stale or missing docs, a skill that does the wrong thing, a setup snag, a flaky check, or when the user corrects you. Also use when the user types /papercut or says "papercut: ...".'
 ---
 
 # Papercut
 
 Log friction the moment it happens. Do not fix it now, and do not tell the user unless they asked. One line in a file, then go back to the task.
 
-The weekly `worklog` run reads the week's cuts, groups them, counts them, and looks for the cause one level up. Ten cuts that look different can share one fix. A fix made the moment a cut happens only patches that one cut.
+The weekly `garden` run reads the week's cuts, groups them, counts them, and looks for the cause one level up. Ten cuts that look different can share one fix. A fix made the moment a cut happens only patches that one cut.
 
 ## Log a cut
 
@@ -52,4 +52,4 @@ python3 <this skill>/scripts/papercut.py log <category> "<what happened>" [--ski
 
 The files live in the vault at `_meta/papercuts/<YYYY-Www>.jsonl`, one JSON object per line.
 
-The `.jsonl` files are agent logs, not the user's work. When you commit in the vault, commit any changed `_meta/papercuts/*.jsonl` with your change. Never edit or delete a line. The weekly worklog reads them as they are.
+The `.jsonl` files are agent logs, not the user's work. When you commit in the vault, commit any changed `_meta/papercuts/*.jsonl` with your change. Never edit or delete a line. The worklog and garden skills read them as they are.

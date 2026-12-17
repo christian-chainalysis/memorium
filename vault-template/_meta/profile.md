@@ -19,16 +19,17 @@ confluence_site:                   # https://<you>.atlassian.net
 confluence_email:
 jira: off
 
-# Optional: your own agent skills. The worklog lists skills each run changed.
+# Optional: your own agent skills. The garden skill lists skills each run changed.
 skills_source:                     # folder where you edit your skills
 skills_publish:                    # command or skill that shares them, for example /publish-skills
 skills_publish_auto: false         # true runs skills_publish after each run without asking
 skills_private: []                 # skills that hold work details. Never offered for publishing.
-weekly_checks: []                  # recurring upkeep the worklog offers each regular run, such as "sweep a skill's memory file".
+weekly_checks: []                  # recurring upkeep the garden skill offers each run, such as "sweep a skill's memory file".
+garden_upstreams: []               # skill repos garden diffs for ideas, as GitHub URLs, such as https://github.com/<owner>/<repo>/tree/main/skills
 ---
 # Profile
 
-This file tells the worklog, meeting, and topic skills about you. Write it in plain words. The more context here, the better the findings.
+This file tells the Memorium skills about you. Write it in plain words. The more context here, the better the findings.
 
 ## Role and work
 
